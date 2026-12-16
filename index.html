@@ -7,6 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700;900&display=swap" rel="stylesheet">
     <style>
         :root {
+            scrollbar-gutter: stable;
             --blue:       #2563eb;
             --blue-light: #60a5fa;
             --blue-dark:  #1e40af;
@@ -98,8 +99,8 @@
         
         .status-msg { font-weight: 700; margin-right: 15px; font-size: 15px; }
         .live-indicator { color: var(--red); font-weight: 800; animation: pulse 1.5s infinite; }
-        .topics-banner { font-size: 26px; font-weight: 800; color: var(--blue-dark); background: #eff6ff; border: 2px solid var(--blue-light); border-radius: 12px; padding: 14px 18px; margin-bottom: 15px; }
-        .topics-banner span { color: var(--success); }
+        .topics-banner { font-size: clamp(20px, 3.5vw, 26px); font-weight: 800; line-height: 1.4; color: var(--blue-dark); background: #eff6ff; border: 2px solid var(--blue-light); border-radius: 12px; padding: 14px 18px; margin-bottom: 15px; overflow-wrap: anywhere; }
+        .topics-banner span { color: #166534; }
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 
         /* עיצוב כרטיסי החדרים */
@@ -200,6 +201,8 @@
         <h1>👨‍🏫 לוח בקרה ומעקב - כיתה ז'</h1>
     </header>
 
+    <div class="topics-banner" role="status">👁️ מוצג עכשיו לתלמידים: <span id="currentTopicDisplay">טוען...</span></div>
+
     <div class="tabs">
         <button class="tab-btn active" onclick="switchTab('tab-live', this)">🔴 תשובות בלייב</button>
         <button class="tab-btn" onclick="switchTab('tab-rooms', this)">🏠 ניהול חדרים</button>
@@ -213,7 +216,6 @@
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                 <h2 class="section-title" style="margin:0;">תשובות התלמידים <span class="live-indicator" style="font-size:16px; margin-right:10px;">● מתעדכן בלייב</span></h2>
             </div>
-            <div id="liveTopicsBanner" class="topics-banner">👁️ מוצג עכשיו לתלמידים: <span id="liveTopicsText">טוען...</span></div>
             <div class="session-bar">
                 <label for="sessionSelect">📅 שיעור:</label>
                 <select id="sessionSelect"></select>
@@ -260,7 +262,6 @@
         <div class="card" style="border-right: 5px solid var(--blue-dark);">
             <h2 class="section-title">👁️ מה מוצג לתלמידים</h2>
             <p class="muted">ליד כל נושא ותת-נושא בטבלה שמתחת יש כפתור "👁️ מוצג" / "🚫 מוסתר". לחיצה עליו מציגה או מסתירה אותו בדף התלמידים.</p>
-            <p style="margin-top:10px; font-weight:800; font-size:24px;">מוצג כעת לתלמידים: <span id="currentTopicDisplay" style="color: var(--success);">טוען...</span></p>
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
                 <button type="button" id="btnShowAll" class="btn btn-success" style="padding:8px 16px; font-size:15px;">👁️ הצג הכל לתלמידים</button>
                 <button type="button" id="btnHideAll" class="btn" style="padding:8px 16px; font-size:15px; background:var(--text-muted);">🚫 הסתר הכל</button>
@@ -305,16 +306,18 @@
         <div class="card" style="border-right: 5px solid var(--amber);">
             <h2 class="section-title">📚 מאגר השאלות הקיים</h2>
             <div id="loaderQuestions" style="text-align:center; color:var(--blue); font-weight:bold;">טוען שאלות...</div>
-            <table id="questionsTable" style="display:none;">
-                <thead>
-                    <tr>
-                        <th style="width: 20%;">נושא</th>
-                        <th style="width: 65%;">השאלה</th>
-                        <th style="width: 15%; text-align:center;">פעולות</th>
-                    </tr>
-                </thead>
-                <tbody id="questionsBody"></tbody>
-            </table>
+            <div style="overflow-x: auto;">
+                <table id="questionsTable" style="display:none;">
+                    <thead>
+                        <tr>
+                            <th style="width: 20%;">נושא</th>
+                            <th style="width: 65%;">השאלה</th>
+                            <th style="width: 15%; text-align:center;">פעולות</th>
+                        </tr>
+                    </thead>
+                    <tbody id="questionsBody"></tbody>
+                </table>
+            </div>
         </div>
 
         <div class="card" style="border-right: 5px solid var(--success);">
@@ -820,10 +823,7 @@
     }
 
     function updateVisibilityDisplay() {
-        const text = activeTopicsText();
-        $('currentTopicDisplay').innerText = text;
-        const liveSpan = $('liveTopicsText');
-        if (liveSpan) liveSpan.innerText = text;
+        $('currentTopicDisplay').textContent = activeTopicsText();
         renderQuestionsManager();
     }
 
