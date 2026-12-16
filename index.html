@@ -98,6 +98,8 @@
         
         .status-msg { font-weight: 700; margin-right: 15px; font-size: 15px; }
         .live-indicator { color: var(--red); font-weight: 800; animation: pulse 1.5s infinite; }
+        .topics-banner { font-size: 26px; font-weight: 800; color: var(--blue-dark); background: #eff6ff; border: 2px solid var(--blue-light); border-radius: 12px; padding: 14px 18px; margin-bottom: 15px; }
+        .topics-banner span { color: var(--success); }
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 
         /* עיצוב כרטיסי החדרים */
@@ -116,6 +118,7 @@
         .filters-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
         .filters-grid select, .filters-grid input { width: 100%; }
         #arcTopic, #arcSub, #subTopic, #subSub { padding: 10px 12px; border-radius: 10px; border: 2px solid var(--border); font-family: inherit; font-size: 15px; font-weight: 700; background: #fff; }
+        #questionVisible { width: 100%; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--border); font-family: inherit; font-size: 15px; font-weight: 700; background: #fff; }
         button.preset-btn { all: unset; cursor: pointer; font-size: 13px; font-weight: 800; color: var(--blue-dark); background: #e0f2fe; padding: 5px 14px; border-radius: 99px; }
         button.preset-btn:hover { background: #bae6fd; }
         button.vis-btn { all: unset; cursor: pointer; font-size: 13px; font-weight: 800; padding: 3px 12px; border-radius: 99px; }
@@ -210,6 +213,7 @@
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                 <h2 class="section-title" style="margin:0;">תשובות התלמידים <span class="live-indicator" style="font-size:16px; margin-right:10px;">● מתעדכן בלייב</span></h2>
             </div>
+            <div id="liveTopicsBanner" class="topics-banner">👁️ מוצג עכשיו לתלמידים: <span id="liveTopicsText">טוען...</span></div>
             <div class="session-bar">
                 <label for="sessionSelect">📅 שיעור:</label>
                 <select id="sessionSelect"></select>
@@ -256,7 +260,7 @@
         <div class="card" style="border-right: 5px solid var(--blue-dark);">
             <h2 class="section-title">👁️ מה מוצג לתלמידים</h2>
             <p class="muted">ליד כל נושא ותת-נושא בטבלה שמתחת יש כפתור "👁️ מוצג" / "🚫 מוסתר". לחיצה עליו מציגה או מסתירה אותו בדף התלמידים.</p>
-            <p style="margin-top:10px; font-weight:700;">מוצג כעת לתלמידים: <span id="currentTopicDisplay" style="color: var(--success);">טוען...</span></p>
+            <p style="margin-top:10px; font-weight:800; font-size:24px;">מוצג כעת לתלמידים: <span id="currentTopicDisplay" style="color: var(--success);">טוען...</span></p>
             <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
                 <button type="button" id="btnShowAll" class="btn btn-success" style="padding:8px 16px; font-size:15px;">👁️ הצג הכל לתלמידים</button>
                 <button type="button" id="btnHideAll" class="btn" style="padding:8px 16px; font-size:15px; background:var(--text-muted);">🚫 הסתר הכל</button>
@@ -277,6 +281,13 @@
             <div class="form-group">
                 <label>תוכן השאלות (כל שורה תישמר כשאלה נפרדת):</label>
                 <textarea id="newQuestionText" placeholder="שאלה 1: מה הדין...&#10;שאלה 2: הסבירו..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>להציג לתלמידים?</label>
+                <select id="questionVisible">
+                    <option value="show" selected>כן, הצג מיד לתלמידים</option>
+                    <option value="hide">לא, השאר מוסתר</option>
+                </select>
             </div>
             <button id="addBtn" class="btn btn-success">שלח למאגר</button>
             <span id="addQuestionStatus" class="status-msg"></span>
@@ -746,9 +757,15 @@
 
         const questionsRef = ref(database, 'questions');
         const base = Date.now();
-        Promise.all(questionsArray.map((q, i) => push(questionsRef, {
-            נושא: topicText, ...(subText ? { תת_נושא: subText } : {}), שאלה: q, timestamp: base + i
-        })))
+        const wantVisible = $('questionVisible').value === 'show';
+        const updates = {};
+        questionsArray.forEach((q, i) => {
+            const key = push(questionsRef).key;
+            updates['questions/' + key] = { נושא: topicText, ...(subText ? { תת_נושא: subText } : {}), שאלה: q, timestamp: base + i };
+        });
+        // כתיבה אחת אטומית: השאלות וההצגה נשמרות יחד, כדי ששאלה שסומנה כמוסתרת לא תוצג אפילו לרגע
+        updates['settings/activeTopics'] = activeTopicsForChange(topicText, subText, wantVisible);
+        update(ref(database), updates)
             .then(() => {
                 statusBox.innerText = "✅ נשמר בהצלחה!"; statusBox.style.color = "green";
                 qInput.value = "";   // הנושא ותת-הנושא נשארים, כדי להוסיף עוד שאלות לאותו מקום
@@ -767,13 +784,17 @@
         return n === 0 ? 'none' : n === subs.length ? 'all' : 'some';
     }
 
-    async function setVisibility(topic, sub, visible) {
+    // מחשב את רשימת הנושאים הפעילים אחרי שינוי הצגה של נושא (sub לא מוגדר) או תת-נושא
+    function activeTopicsForChange(topic, sub, visible) {
         const tree = topicTree();
         const state = {};
         Object.keys(tree).forEach(t => { state[t] = {}; tree[t].forEach(s => { state[t][s] = isActiveQ(t, s); }); });
         if (state[topic]) {
             if (sub === undefined) Object.keys(state[topic]).forEach(s => { state[topic][s] = visible; });
             else state[topic][sub] = visible;
+        } else if (sub !== undefined) {
+            // נושא חדש שעוד לא נטען מ-Firebase (למשל מיד אחרי הוספת שאלות)
+            state[topic] = { [sub]: visible };
         }
         const list = []; let allOn = true;
         Object.keys(state).forEach(t => {
@@ -781,19 +802,28 @@
             if (on.length === subs.length) list.push(t);                 // נושא שלם (גם תתי-נושא עתידיים יוצגו)
             else { allOn = false; on.forEach(s => list.push(t + SEP + s)); }
         });
-        const value = Object.keys(state).length && allOn ? ['הכל'] : (list.length ? list : ['__NONE__']);
-        await set(ref(database, 'settings/activeTopics'), value);
+        return Object.keys(state).length && allOn ? ['הכל'] : (list.length ? list : ['__NONE__']);
+    }
+
+    async function setVisibility(topic, sub, visible) {
+        await set(ref(database, 'settings/activeTopics'), activeTopicsForChange(topic, sub, visible));
     }
 
     $('btnShowAll').addEventListener('click', async () => { try { await set(ref(database, 'settings/activeTopics'), ['הכל']); toast('👁️ כל הנושאים מוצגים לתלמידים'); } catch (e) { toast('שגיאה', false); } });
     $('btnHideAll').addEventListener('click', async () => { try { await set(ref(database, 'settings/activeTopics'), ['__NONE__']); toast('🚫 כל הנושאים מוסתרים מהתלמידים'); } catch (e) { toast('שגיאה', false); } });
 
-    function updateVisibilityDisplay() {
-        const displaySpan = $('currentTopicDisplay');
-        if (currentActiveTopics.includes("הכל")) displaySpan.innerText = "כל הנושאים";
-        else if (currentActiveTopics.includes("__NONE__") || currentActiveTopics.length === 0) displaySpan.innerText = "אף נושא";
-        else displaySpan.innerText = currentActiveTopics
+    function activeTopicsText() {
+        if (currentActiveTopics.includes("הכל")) return "כל הנושאים";
+        if (currentActiveTopics.includes("__NONE__") || currentActiveTopics.length === 0) return "אף נושא";
+        return currentActiveTopics
             .map(x => x.includes(SEP) ? x.split(SEP).map(p => p || 'ללא תת-נושא').join(' › ') : x).join(', ');
+    }
+
+    function updateVisibilityDisplay() {
+        const text = activeTopicsText();
+        $('currentTopicDisplay').innerText = text;
+        const liveSpan = $('liveTopicsText');
+        if (liveSpan) liveSpan.innerText = text;
         renderQuestionsManager();
     }
 
@@ -1541,3 +1571,4 @@
 
 </body>
 </html>
+
