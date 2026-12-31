@@ -9,6 +9,7 @@
         :root {
             scrollbar-gutter: stable;
             --blue:       #2563eb;
+            --purple:     #7c3aed;
             --blue-light: #60a5fa;
             --blue-dark:  #1e40af;
             --green:      #059669;
@@ -190,6 +191,14 @@
         dialog.dlg::backdrop { background: rgba(15,23,42,.55); }
         dialog.dlg h3 { color: var(--blue-dark); margin-bottom: 16px; }
         .dialog-actions { display: flex; gap: 10px; margin-top: 8px; }
+        .ans-panel { background: #fbfdff; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 14px; }
+        .ans-panel .ans-block { background: #fff; border: 1px solid #e8eefc; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+        .ans-panel .ans-block:last-child { margin-bottom: 0; }
+        .ans-q { font-size: 13px; font-weight: 800; color: var(--blue-dark); margin-bottom: 6px; }
+        .room-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+        .room-actions .btn { flex: 1 1 auto; font-size: 15px; padding: 8px; }
+        .room-empty-note { color: var(--text-muted); font-weight: 700; font-size: 14px; }
+        .warn-chip { display: inline-block; background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; padding: 4px 10px; border-radius: 99px; font-size: 13px; font-weight: 800; }
         @media (max-width: 700px) { body { padding: 12px 8px; } .rooms-grid { grid-template-columns: 1fr !important; } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
     </style>
@@ -204,14 +213,13 @@
     <div class="topics-banner" role="status">👁️ מוצג עכשיו לתלמידים: <span id="currentTopicDisplay">טוען...</span></div>
 
     <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('tab-live', this)">🔴 תשובות בלייב</button>
-        <button class="tab-btn" onclick="switchTab('tab-rooms', this)">🏠 ניהול חדרים</button>
+        <button class="tab-btn active" onclick="switchTab('tab-rooms', this)">🏠 ניהול חדרים</button>
         <button class="tab-btn" onclick="switchTab('tab-manage', this)">📝 ניהול שאלות</button>
         <button class="tab-btn" onclick="switchTab('tab-archive', this)">📚 ארכיון תלמידים</button>
     </div>
 
     <!-- כרטיסיית תשובות בלייב -->
-    <div id="tab-live" class="tab-content active">
+    <div id="tab-live" class="tab-content" hidden aria-hidden="true">
         <div class="card" style="border-right: 5px solid var(--blue);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                 <h2 class="section-title" style="margin:0;">תשובות התלמידים <span class="live-indicator" style="font-size:16px; margin-right:10px;">● מתעדכן בלייב</span></h2>
@@ -240,14 +248,15 @@
     </div>
 
     <!-- כרטיסיית ניהול חדרים -->
-    <div id="tab-rooms" class="tab-content">
+    <div id="tab-rooms" class="tab-content active">
         <div class="card" style="border-right: 5px solid var(--purple);">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
                 <h2 class="section-title" style="margin:0;">מצב החדרים בכיתה <span class="live-indicator" style="font-size:16px; margin-right:10px;">● בלייב</span></h2>
                 <button id="btnCreateRoomTeacher" class="btn" style="background: var(--purple); box-shadow: 0 4px 12px rgba(124,58,237,0.2);">➕ צור חדר חדש לתלמידים</button>
-                <button id="btnCleanRooms" class="btn" style="background: var(--text-muted);">🧹 נקה חדרים נטושים</button>
+                <button id="btnToggleEmpty" class="btn" style="background: var(--text-muted);">👁️ הצג חדרים ריקים</button>
+                <button id="btnCleanRooms" class="btn" style="background: var(--text-muted);">🧹 נקה חדרים ריקים</button>
             </div>
-            <p style="color:var(--text-muted); font-weight:600; margin-top:10px;">כאן תוכל לראות אילו תלמידים נמצאים כרגע באיזה חדר, ולסגור חדרים מרחוק.</p>
+            <p style="color:var(--text-muted); font-weight:600; margin-top:10px;">מוצגים כאן רק חדרים שיש בהם תלמידים מחוברים. "הצג תשובות" פותח את התשובות של אותו חדר כמו שהן נכתבות עכשיו. חדרים ריקים מוסתרים — אפשר להציג אותם בכפתור.</p>
             
             <div id="roomsContainer" class="rooms-grid">
                 <div style="text-align:center; grid-column: 1 / -1; padding: 40px; color: var(--text-muted); font-size: 18px; font-weight: bold;">
@@ -610,8 +619,17 @@
             $('editText').value = q.שאלה || '';
             $('editDialog').showModal();
         }
+        else if (btn.dataset.act === 'toggle-room') {
+            if (expandedRooms.has(id)) expandedRooms.delete(id); else expandedRooms.add(id);
+            renderRoomsManager();
+        }
         else if (btn.dataset.act === 'close-room') {
-            if (!confirm(`האם אתה בטוח שברצונך למחוק לחלוטין את חדר ${id} ולנתק את התלמידים?`)) return;
+            const room = (activeRoomsData || {})[id] || {};
+            const hasText = Object.keys(room).some(k => k.startsWith('ans_') && ((room[k] || {}).text || '').trim());
+            const msg = hasText
+                ? `בחדר ${id} יש תשובות. רק תשובות שהוגשו נשמרות בארכיון — תשובות שלא הוגשו יאבדו.\nלמחוק את החדר ולנתק את התלמידים?`
+                : `האם אתה בטוח שברצונך למחוק לחלוטין את חדר ${id} ולנתק את התלמידים?`;
+            if (!confirm(msg)) return;
             try { await remove(ref(database, `rooms/${id}`)); } catch (err) { toast("שגיאה בסגירת החדר", false); }
         }
     });
@@ -633,6 +651,12 @@
         } catch (err) { toast("שגיאה בעריכה", false); }
     });
 
+    $('btnToggleEmpty').addEventListener('click', () => {
+        showEmptyRooms = !showEmptyRooms;
+        try { localStorage.setItem('show_empty_rooms', showEmptyRooms ? '1' : '0'); } catch (e) {}
+        renderRoomsManager();
+    });
+
     $('btnCreateRoomTeacher').addEventListener('click', async () => {
         const newCode = generateRandomCode();
         try {
@@ -644,19 +668,28 @@
         }
     });
 
-    // ניקוי חדרים ישנים: מעל 24 שעות, או ריקים (בלי תלמידים) שנוצרו לפני יותר משעתיים
+    // ניקוי חדרים ריקים. חדר שיש בו תשובות לא נמחק, אלא אם דף התלמיד סימן אותו כ"הוגש" (done).
+    // בלי הסימון הזה — לא נוגעים, כדי שתשובות שלא הוגשו לא ייעלמו.
     $('btnCleanRooms').addEventListener('click', async () => {
         const now = Date.now();
         const DAYS = 7;
-        const stale = Object.entries(activeRoomsData || {}).filter(([, r]) => {
+        const stale = [], kept = [];
+        Object.entries(activeRoomsData || {}).forEach(([code, r]) => {
             const last = r.lastActive || r.createdAt || 0;
             const empty = !r.users || Object.keys(r.users).length === 0;
-            const hasAnswers = Object.keys(r).some(k => k.startsWith('ans_'));
-            if (last) return now - last > DAYS * 24 * 3600e3;   // חדרים נשארים כדי שתלמידים יוכלו לחזור אליהם
-            return empty && !hasAnswers;                          // חדרים ישנים בלי תאריך: רק ריקים לגמרי
-        }).map(([code]) => code);
-        if (stale.length === 0) { toast("אין חדרים נטושים לניקוי"); return; }
-        if (!confirm(`למחוק ${stale.length} חדרים שלא היו בהם פעילות מעל ${DAYS} ימים (או ריקים לגמרי)?\nתלמידים כבר לא יוכלו לחזור אליהם.`)) return;
+            const hasAnswers = Object.keys(r).some(k => k.startsWith('ans_') && ((r[k] || {}).text || '').trim());
+            const done = r.done === true;
+            if (hasAnswers && !done) { kept.push(code); return; }   // תשובות שלא הוגשו — לא נוגעים
+            if (!empty) return;
+            if (last ? now - last > DAYS * 24 * 3600e3 : true) stale.push(code);
+        });
+        if (stale.length === 0) {
+            toast(kept.length
+                ? `אין חדרים ריקים לניקוי. ${kept.length} חדרים עם תשובות נשמרו.`
+                : "אין חדרים ריקים לניקוי", true, 6000);
+            return;
+        }
+        if (!confirm(`למחוק ${stale.length} חדרים ריקים בלי תשובות${kept.length ? ` (ו-${kept.length} חדרים עם תשובות נשמרים)` : ''}?\nתלמידים כבר לא יוכלו לחזור אליהם.`)) return;
         try {
             await update(ref(database, 'rooms'), Object.fromEntries(stale.map(c => [c, null])));
             toast(`🧹 נמחקו ${stale.length} חדרים`);
@@ -892,16 +925,79 @@
         } catch (err) { toast('שגיאה', false); }
     });
 
+    // ---------- מצב תצוגת החדרים ----------
+    let showEmptyRooms = localStorage.getItem('show_empty_rooms') === '1';
+    const expandedRooms = new Set();
+
+    // שם החברותא של חדר: קודם מי שמחובר כרגע, אחר כך השם שנשמר בהגשה של אותו חדר,
+    // אחר כך השמות שבתוך התשובות עצמן, ורק בסוף קוד החדר.
+    function roomPairLabel(code, r, savedPair, names) {
+        let label = names.length > 1 ? names.join(' ו-') : names.length === 1 ? `${names[0]} (לבד)` : '';
+        if (!label && savedPair && savedPair[code]) label = savedPair[code].name;
+        if (!label) {
+            const authors = new Set();
+            Object.keys(r || {}).forEach(k => {
+                if (k.startsWith('ans_')) parseSegs(r[k] && r[k].segs).forEach(sg => { if (sg && sg.b) authors.add(sg.b); });
+            });
+            const list = [...authors].sort(cmp);
+            label = list.length ? list.join(' ו-') : '';
+        }
+        return label;
+    }
+
+    function visibleQuestionsNow() {
+        return Object.entries(currentQData || {})
+            .map(([id, q]) => ({ id, text: q.שאלה, topic: qTopic(q), sub: qSub(q), ts: q.timestamp || 0 }))
+            .filter(q => isActiveQ(q.topic, q.sub))
+            .sort(sortQ);
+    }
+
+    // התשובות של חדר אחד, כמו שהן נכתבות עכשיו — מוצגות בתוך כרטיס החדר
+    function roomAnswersHtml(code, savedPair) {
+        const r = (activeRoomsData || {})[code] || {};
+        const names = r.users ? Object.keys(r.users) : [];
+        const label = roomPairLabel(code, r, savedPair, names) || `חדר ${code}`;
+        const blocks = [];
+        visibleQuestionsNow().forEach(q => {
+            const a = r['ans_' + q.id];
+            const text = (a && a.text) || '';
+            if (!text.trim()) return;
+            const au = authorshipHtml(text, a.segs);
+            const typing = r['typing_' + q.id] || '';
+            blocks.push(`
+                <div class="ans-block">
+                    <div class="ans-q">${esc(q.text)}</div>
+                    <div class="ans-head">
+                        <span class="ans-pair">👥 חברותא: ${esc(label)}</span>
+                        <span class="live-badge">🟢 בכתיבה</span>
+                        ${typing ? `<span class="typing-badge">✍️ ${esc(typing)} כותב כעת...</span>` : ''}
+                    </div>
+                    <div class="au-body">${au.body}</div>
+                    ${au.legend ? `<div class="au-legend">${au.legend}</div>` : ''}
+                </div>`);
+        });
+        return blocks.length ? blocks.join('') : `<div class="room-empty-note">עוד אין תשובות בחדר הזה.</div>`;
+    }
+
+    function syncEmptyRoomsBtn() {
+        const b = $('btnToggleEmpty');
+        if (b) b.textContent = showEmptyRooms ? '🙈 הסתר חדרים ריקים' : '👁️ הצג חדרים ריקים';
+    }
+
     function renderRoomsManager() {
         const container = $('roomsContainer');
-        if (!activeRoomsData || Object.keys(activeRoomsData).length === 0) {
-            container.innerHTML = `<div style="text-align:center; grid-column: 1 / -1; padding: 40px; color: var(--text-muted); font-size: 18px; font-weight: bold;">אין כרגע חדרים פעילים במערכת.</div>`;
+        const all = Object.entries(activeRoomsData || {});
+        const shown = all.filter(([, r]) => (r.users && Object.keys(r.users).length > 0) || showEmptyRooms);
+        syncEmptyRoomsBtn();
+        if (!shown.length) {
+            container.innerHTML = `<div style="text-align:center; grid-column: 1 / -1; padding: 40px; color: var(--text-muted); font-size: 18px; font-weight: bold;">אין כרגע חדרים עם תלמידים מחוברים.${all.length ? ` יש ${all.length} חדרים ריקים — אפשר להציג אותם בכפתור "הצג חדרים ריקים".` : ''}</div>`;
             return;
         }
         const qIds = activeQuestionIds();
+        const savedPair = pairNamesByRoom();
         const now = Date.now();
         container.innerHTML = "";
-        Object.entries(activeRoomsData).forEach(([roomCode, roomData]) => {
+        shown.forEach(([roomCode, roomData]) => {
             const users = roomData.users ? Object.keys(roomData.users) : [];
             const usersHtml = users.length
                 ? users.map(u => `<span class="room-user-chip">👤 ${esc(u)}<button type="button" class="chip-act" data-act="kick-user" data-room="${esc(roomCode)}" data-user="${esc(u)}" title="הוצא מהחדר" aria-label="הוצא את ${esc(u)} מהחדר">🚪</button><button type="button" class="chip-act" data-act="ban-user" data-room="${esc(roomCode)}" data-user="${esc(u)}" title="חסום כניסה לחדר" aria-label="חסום את ${esc(u)}">⛔</button></span>`).join('')
@@ -933,8 +1029,14 @@
             const authorsHtml = Object.keys(authorChars).length
                 ? `<div class="room-authors">✍️ ${Object.entries(authorChars).map(([n, c]) => `${esc(n)}: ${c}`).join(' · ')} תווים</div>` : '';
 
+            const expanded = expandedRooms.has(roomCode);
+            const notSubmitted = answered > 0 && !(savedPair[roomCode] && savedPair[roomCode].name);
+            const warnHtml = notSubmitted
+                ? `<div style="margin-top:10px;"><span class="warn-chip">⚠️ טרם הוגש — תשובות שלא הוגשו נמחקות עם החדר</span></div>` : '';
+
             const card = document.createElement('div');
             card.className = 'room-card' + (idle ? ' idle' : '');
+            if (expanded) card.style.gridColumn = '1 / -1';
             card.innerHTML = `
                 <div>
                     <div class="room-card-header">
@@ -945,11 +1047,17 @@
                     <div class="room-users">${usersHtml}${bannedHtml}${submittedHtml}</div>
                     ${authorsHtml}
                     ${progressHtml}
+                    ${warnHtml}
+                    ${expanded ? `<div class="ans-panel">${roomAnswersHtml(roomCode, savedPair)}</div>` : ''}
                 </div>
-                <button class="btn btn-danger" style="width: 100%; font-size: 15px; padding: 8px;" data-act="close-room" data-id="${esc(roomCode)}">🗑️ מחיקת חדר (ניתוק כולם)</button>`;
+                <div class="room-actions">
+                    <button class="btn" style="background: var(--blue);" data-act="toggle-room" data-id="${esc(roomCode)}">${expanded ? '🙈 הסתר תשובות' : '👁️ הצג תשובות'}</button>
+                    <button class="btn btn-danger" data-act="close-room" data-id="${esc(roomCode)}">🗑️ מחיקת חדר</button>
+                </div>`;
             container.appendChild(card);
         });
     }
+
     const renderRoomsManagerDebounced = debounce(renderRoomsManager, 300);
     const renderLiveDebounced = debounce(() => renderTeacherTable(), 300);   // תלמידים מקלידים כל הזמן
 
@@ -1491,16 +1599,7 @@
         const savedPair = pairNamesByRoom();
         Object.entries(activeRoomsData || {}).forEach(([code, r]) => {
             const names = r.users ? Object.keys(r.users) : [];
-            let label = names.length > 1 ? names.join(' ו-') : names.length === 1 ? `${names[0]} (לבד)` : '';
-            if (!label && savedPair[code]) label = savedPair[code].name;
-            if (!label) {
-                const authors = new Set();
-                Object.keys(r).forEach(k => {
-                    if (k.startsWith('ans_')) parseSegs(r[k] && r[k].segs).forEach(sg => { if (sg && sg.b) authors.add(sg.b); });
-                });
-                const list = [...authors].sort(cmp);
-                label = list.length ? list.join(' ו-') : `חדר ${code}`;
-            }
+            const label = roomPairLabel(code, r, savedPair, names) || `חדר ${code}`;
             Object.keys(r).forEach(k => {
                 if (!k.startsWith('ans_')) return;
                 const qid = k.slice(4), text = (r[k] && r[k].text) || '';
