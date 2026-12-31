@@ -1474,11 +1474,33 @@
     }
 
     // תשובות שנכתבות כרגע בחדרים (טיוטות בלייב), לפי שאלה
+    // שם החברותא של חדר, לפי הסדר: מי שמחובר כרגע, אחר כך השם שנשמר בהגשה של אותו חדר
+    // (שם שנשמר גם אם אחד מבני הזוג לא כתב מילה), אחר כך השמות שבתוך התשובות, ורק בסוף קוד החדר.
+    function pairNamesByRoom() {
+        const byRoom = {};
+        Object.values(currentSData || {}).forEach(sub => {
+            if (!sub || !sub.room || !sub.חברותא) return;
+            const ts = sub.timestamp || 0;
+            if (!byRoom[sub.room] || ts > byRoom[sub.room].ts) byRoom[sub.room] = { name: sub.חברותא, ts };
+        });
+        return byRoom;
+    }
+
     function liveDraftsByQuestion() {
         const map = {};
+        const savedPair = pairNamesByRoom();
         Object.entries(activeRoomsData || {}).forEach(([code, r]) => {
             const names = r.users ? Object.keys(r.users) : [];
-            const label = names.length > 1 ? names.join(' ו-') : names.length === 1 ? `${names[0]} (לבד)` : `חדר ${code}`;
+            let label = names.length > 1 ? names.join(' ו-') : names.length === 1 ? `${names[0]} (לבד)` : '';
+            if (!label && savedPair[code]) label = savedPair[code].name;
+            if (!label) {
+                const authors = new Set();
+                Object.keys(r).forEach(k => {
+                    if (k.startsWith('ans_')) parseSegs(r[k] && r[k].segs).forEach(sg => { if (sg && sg.b) authors.add(sg.b); });
+                });
+                const list = [...authors].sort(cmp);
+                label = list.length ? list.join(' ו-') : `חדר ${code}`;
+            }
             Object.keys(r).forEach(k => {
                 if (!k.startsWith('ans_')) return;
                 const qid = k.slice(4), text = (r[k] && r[k].text) || '';
@@ -1571,4 +1593,5 @@
 
 </body>
 </html>
+
 
