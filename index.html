@@ -469,7 +469,7 @@
     <div id="tab-codes" class="tab-content">
         <div class="card" style="border-right: 5px solid var(--purple);">
             <h2 class="section-title">🔑 קודי תלמידים</h2>
-            <p class="muted" style="margin-bottom:14px;">לכל תלמיד קוד אישי של 4 ספרות לכניסה לדף החברותא. כותבים קוד (או 🎲 לאקראי) ולוחצים שמור. הקוד נשמר מוצפן בשרת ואינו מוצג יותר — גם לא כאן. "אפס" מוחק את הקוד, ועד שתקבע חדש התלמיד לא יוכל להיכנס.</p>
+            <p class="muted" style="margin-bottom:14px;">לכל תלמיד קוד אישי של 4 ספרות לכניסה לדף החברותא. כותבים קוד (או 🎲 לאקראי) ולוחצים שמור. לכל תלמיד קוד אחר — קוד שכבר תפוס אצל תלמיד אחר לא יישמר. הקוד נשמר מוצפן בשרת ואינו מוצג יותר — גם לא כאן. "אפס" מוחק את הקוד, ועד שתקבע חדש התלמיד לא יוכל להיכנס.</p>
             <div id="codesList"><span class="muted">טוען…</span></div>
             <p class="hint" id="codesStatus" style="margin-top:12px;"></p>
         </div>
@@ -716,6 +716,8 @@
             const inp = $('code-in-' + btn.dataset.idx);
             const code = ((inp && inp.value) || '').replace(/\D/g, '');
             if (code.length !== 4) { toast('הקוד חייב להיות 4 ספרות', false); return; }
+            const other = codeTakenBy(code, name);
+            if (other) { toast(`הקוד ${code} כבר תפוס אצל ${other} — לכל תלמיד קוד אחר`, false, 6000); return; }
             try {
                 await set(ref(database, `students/${name}/codeHash`), codeHashOf(name, code));
                 if (inp) inp.value = '';
@@ -724,7 +726,11 @@
         }
         else if (btn.dataset.act === 'code-rand') {
             const inp = $('code-in-' + btn.dataset.idx);
-            if (inp) inp.value = String(Math.floor(1000 + Math.random() * 9000));
+            if (!inp) return;
+            let code = '', tries = 0;
+            do { code = String(Math.floor(1000 + Math.random() * 9000)); tries++; }
+            while (codeTakenBy(code, btn.dataset.name) && tries < 500);
+            inp.value = code;
         }
         else if (btn.dataset.act === 'code-reset') {
             const name = btn.dataset.name;
@@ -1191,6 +1197,11 @@
     // אותו גיבוב בדיוק כמו בדף התלמידים: sha256('chavrusa-code:שם:קוד'), 40 תווים ראשונים
     const codeHashOf = (name, code) => sha256hex('chavrusa-code:' + String(name).trim() + ':' + String(code).trim()).slice(0, 40);
 
+    // הקוד חייב להיות ייחודי בכיתה: מחזיר את שם התלמיד שכבר יש לו את הקוד הזה
+    function codeTakenBy(code, exceptName) {
+        return CLASS_LIST.find(n => n !== exceptName && studentsData[n] && studentsData[n].codeHash === codeHashOf(n, code)) || '';
+    }
+
     function renderCodes() {
         const box = $('codesList');
         if (!box) return;
@@ -1203,7 +1214,7 @@
                 <span class="code-chip ${has ? 'on' : 'off'}">${has ? '✅ יש קוד' : '— אין קוד'}</span>
                 <input class="code-input" id="code-in-${i}" type="text" inputmode="numeric" maxlength="4" dir="ltr" placeholder="••••" autocomplete="off">
                 <button type="button" class="code-btn code-save" data-act="code-save" data-name="${esc(name)}" data-idx="${i}">שמור</button>
-                <button type="button" class="code-btn code-rand" data-act="code-rand" data-idx="${i}" title="קוד אקראי">🎲</button>
+                <button type="button" class="code-btn code-rand" data-act="code-rand" data-idx="${i}" data-name="${esc(name)}" title="קוד אקראי">🎲</button>
                 <button type="button" class="code-btn code-reset" data-act="code-reset" data-name="${esc(name)}"${has ? '' : ' disabled'}>אפס</button>
             </div>`;
         }).join('');
