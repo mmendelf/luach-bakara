@@ -136,6 +136,20 @@
         .room-dlg-body .au-body { line-height: 1.9; font-size: 16px; }
         .room-dlg-foot { display: flex; align-items: center; gap: 12px; padding: 12px 22px; border-top: 1px solid var(--border); background: #f8fafc; }
         .room-dlg-foot .btn { white-space: nowrap; }
+        /* קודי תלמידים */
+        .code-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+        .code-row:first-child { border-top: none; }
+        .code-name { flex: 1 1 140px; font-weight: 800; font-size: 16px; }
+        .code-chip { font-size: 12px; font-weight: 800; border-radius: 99px; padding: 3px 10px; }
+        .code-chip.on { background: #d1fae5; color: #065f46; }
+        .code-chip.off { background: #f1f5f9; color: #64748b; }
+        input.code-input { width: 96px; text-align: center; letter-spacing: 6px; font-family: inherit; font-size: 18px; font-weight: 800; border: 2px solid var(--border); border-radius: 10px; padding: 7px 4px; background: #f8fafc; color: var(--text); }
+        input.code-input:focus { outline: none; border-color: var(--blue-light); background: #fff; }
+        .code-btn { font-family: inherit; font-weight: 800; font-size: 14px; border-radius: 10px; padding: 8px 12px; cursor: pointer; border: 1px solid transparent; background: #fff; }
+        .code-save { background: var(--blue); color: #fff; }
+        .code-rand { color: var(--purple); border-color: #c4b5fd; }
+        .code-reset { color: #b91c1c; border-color: #fecaca; }
+        .code-reset:disabled { opacity: .4; cursor: default; }
         .room-dlg-note { font-size: 12.5px; font-weight: 700; color: var(--text-muted); margin-inline-end: auto; }
         .room-user-chip { display: inline-block; background: #e0e7ff; color: #3730a3; padding: 4px 12px; border-radius: 99px; font-size: 14px; font-weight: bold; margin-bottom: 6px; margin-left: 6px; }
         .room-user-chip.banned { background: #fee2e2; color: #991b1b; }
@@ -252,6 +266,7 @@
         <button class="tab-btn active" onclick="switchTab('tab-rooms', this)">🏠 ניהול חדרים</button>
         <button class="tab-btn" onclick="switchTab('tab-manage', this)">📝 ניהול שאלות</button>
         <button class="tab-btn" onclick="switchTab('tab-archive', this)">📚 ארכיון תלמידים</button>
+        <button class="tab-btn" onclick="switchTab('tab-codes', this)">🔑 קודי תלמידים</button>
     </div>
 
     <!-- כרטיסיית תשובות בלייב -->
@@ -447,6 +462,16 @@
                     <span id="arcStatus" class="status-msg"></span>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- כרטיסיית קודי תלמידים -->
+    <div id="tab-codes" class="tab-content">
+        <div class="card" style="border-right: 5px solid var(--purple);">
+            <h2 class="section-title">🔑 קודי תלמידים</h2>
+            <p class="muted" style="margin-bottom:14px;">לכל תלמיד קוד אישי של 4 ספרות לכניסה לדף החברותא. כותבים קוד (או 🎲 לאקראי) ולוחצים שמור. הקוד נשמר מוצפן בשרת ואינו מוצג יותר — גם לא כאן. "אפס" מוחק את הקוד, ועד שתקבע חדש התלמיד לא יוכל להיכנס.</p>
+            <div id="codesList"><span class="muted">טוען…</span></div>
+            <p class="hint" id="codesStatus" style="margin-top:12px;"></p>
         </div>
     </div>
 </div>
@@ -685,6 +710,27 @@
         }
         else if (btn.dataset.act === 'room-dialog-close') {
             $('roomDialog').close();
+        }
+        else if (btn.dataset.act === 'code-save') {
+            const name = btn.dataset.name;
+            const inp = $('code-in-' + btn.dataset.idx);
+            const code = ((inp && inp.value) || '').replace(/\D/g, '');
+            if (code.length !== 4) { toast('הקוד חייב להיות 4 ספרות', false); return; }
+            try {
+                await set(ref(database, `students/${name}/codeHash`), codeHashOf(name, code));
+                if (inp) inp.value = '';
+                toast(`✅ נשמר קוד ל${name}`);
+            } catch (err) { toast('שגיאה בשמירת הקוד', false); }
+        }
+        else if (btn.dataset.act === 'code-rand') {
+            const inp = $('code-in-' + btn.dataset.idx);
+            if (inp) inp.value = String(Math.floor(1000 + Math.random() * 9000));
+        }
+        else if (btn.dataset.act === 'code-reset') {
+            const name = btn.dataset.name;
+            if (!confirm(`לאפס את הקוד של ${name}? עד שתקבע קוד חדש הוא לא יוכל להיכנס.`)) return;
+            try { await remove(ref(database, `students/${name}/codeHash`)); toast(`🗑️ הקוד של ${name} נמחק`); }
+            catch (err) { toast('שגיאה במחיקת הקוד', false); }
         }
         else if (btn.dataset.act === 'close-room') {
             const room = (activeRoomsData || {})[id] || {};
@@ -1134,6 +1180,44 @@
 
     const renderRoomsManagerDebounced = debounce(renderRoomsManager, 300);
     const renderLiveDebounced = debounce(() => renderTeacherTable(), 300);   // תלמידים מקלידים כל הזמן
+
+    // ---------- קודי תלמידים: קוד אישי של 4 ספרות לכל תלמיד ----------
+    // הרשימה של כיתה ז' אור מנחם. השם הוא המפתח בשרת: students/<שם>/codeHash
+    const CLASS_LIST = ['משה אשכנזי', 'אליהו חבבו', 'יוסף יצחק יקימנקו', 'שניאור זלמן לויטין', 'שניאור זלמן לוינזון',
+        'אברהם סגל', 'יוסף יצחק סנטקוב', 'מענדי קוזלובסקי', 'ישראל קירש', 'שלום דובער קריצבסקי', 'מנחם שייקביץ'];
+
+    let studentsData = {};
+
+    // אותו גיבוב בדיוק כמו בדף התלמידים: sha256('chavrusa-code:שם:קוד'), 40 תווים ראשונים
+    const codeHashOf = (name, code) => sha256hex('chavrusa-code:' + String(name).trim() + ':' + String(code).trim()).slice(0, 40);
+
+    function renderCodes() {
+        const box = $('codesList');
+        if (!box) return;
+        const names = CLASS_LIST.slice().sort((a, b) => a.localeCompare(b, 'he'));
+        const withCode = names.filter(n => studentsData[n] && studentsData[n].codeHash).length;
+        box.innerHTML = names.map((name, i) => {
+            const has = !!(studentsData[name] && studentsData[name].codeHash);
+            return `<div class="code-row">
+                <div class="code-name">${esc(name)}</div>
+                <span class="code-chip ${has ? 'on' : 'off'}">${has ? '✅ יש קוד' : '— אין קוד'}</span>
+                <input class="code-input" id="code-in-${i}" type="text" inputmode="numeric" maxlength="4" dir="ltr" placeholder="••••" autocomplete="off">
+                <button type="button" class="code-btn code-save" data-act="code-save" data-name="${esc(name)}" data-idx="${i}">שמור</button>
+                <button type="button" class="code-btn code-rand" data-act="code-rand" data-idx="${i}" title="קוד אקראי">🎲</button>
+                <button type="button" class="code-btn code-reset" data-act="code-reset" data-name="${esc(name)}"${has ? '' : ' disabled'}>אפס</button>
+            </div>`;
+        }).join('');
+        const st = $('codesStatus');
+        if (st) st.textContent = `${withCode} מתוך ${names.length} תלמידים יש קוד.`;
+    }
+
+    // רק ספרות, עד 4
+    document.addEventListener('input', (e) => {
+        const el = e.target;
+        if (el && el.classList && el.classList.contains('code-input')) el.value = el.value.replace(/\D/g, '').slice(0, 4);
+    });
+
+    onValue(ref(database, 'students'), (snap) => { studentsData = snap.val() || {}; renderCodes(); });
 
     // ---------- ארכיון תלמידים: סינון, משוב, שליחה לארכיון אישי ומחיקה ----------
     // אותו מפתח בדיוק כמו בדף התלמידים: גיבוב של המייל (נשמר רק הגיבוב, לא הכתובת)
