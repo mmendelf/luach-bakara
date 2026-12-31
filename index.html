@@ -150,6 +150,8 @@
         .code-rand { color: var(--purple); border-color: #c4b5fd; }
         .code-reset { color: #b91c1c; border-color: #fecaca; }
         .code-reset:disabled { opacity: .4; cursor: default; }
+        .code-plain { font-weight: 900; font-size: 15px; letter-spacing: 3px; color: #065f46; background: #d1fae5; border-radius: 8px; padding: 2px 9px; margin-inline-start: 8px; }
+        .code-plain.unknown { background: #f1f5f9; color: #64748b; letter-spacing: 0; font-weight: 700; font-size: 13px; }
         .room-dlg-note { font-size: 12.5px; font-weight: 700; color: var(--text-muted); margin-inline-end: auto; }
         .room-user-chip { display: inline-block; background: #e0e7ff; color: #3730a3; padding: 4px 12px; border-radius: 99px; font-size: 14px; font-weight: bold; margin-bottom: 6px; margin-left: 6px; }
         .room-user-chip.banned { background: #fee2e2; color: #991b1b; }
@@ -469,7 +471,7 @@
     <div id="tab-codes" class="tab-content">
         <div class="card" style="border-right: 5px solid var(--purple);">
             <h2 class="section-title">🔑 קודי תלמידים</h2>
-            <p class="muted" style="margin-bottom:14px;">לכל תלמיד קוד אישי של 4 ספרות לכניסה לדף החברותא. כותבים קוד (או 🎲 לאקראי) ולוחצים שמור. לכל תלמיד קוד אחר — קוד שכבר תפוס אצל תלמיד אחר לא יישמר. הקוד נשמר מוצפן בשרת ואינו מוצג יותר — גם לא כאן. "אפס" מוחק את הקוד, ועד שתקבע חדש התלמיד לא יוכל להיכנס.</p>
+            <p class="muted" style="margin-bottom:14px;">לכל תלמיד קוד אישי של 4 ספרות לכניסה לדף החברותא. כותבים קוד (או 🎲 לאקראי) ולוחצים שמור. לכל תלמיד קוד אחר — קוד שכבר תפוס אצל תלמיד אחר לא יישמר. הקוד שמור אצלך ומוצג כאן ליד השם — רק אתה רואה אותו. "אפס" מוחק את הקוד, ועד שתקבע חדש התלמיד לא יוכל להיכנס.</p>
             <div id="codesList"><span class="muted">טוען…</span></div>
             <p class="hint" id="codesStatus" style="margin-top:12px;"></p>
         </div>
@@ -719,7 +721,10 @@
             const other = codeTakenBy(code, name);
             if (other) { toast(`הקוד ${code} כבר תפוס אצל ${other} — לכל תלמיד קוד אחר`, false, 6000); return; }
             try {
-                await set(ref(database, `students/${name}/codeHash`), codeHashOf(name, code));
+                await update(ref(database), {
+                    [`students/${name}/codeHash`]: codeHashOf(name, code),
+                    [`teacherCodes/${name}`]: code
+                });
                 if (inp) inp.value = '';
                 toast(`✅ נשמר קוד ל${name}`);
             } catch (err) { toast('שגיאה בשמירת הקוד', false); }
@@ -735,7 +740,10 @@
         else if (btn.dataset.act === 'code-reset') {
             const name = btn.dataset.name;
             if (!confirm(`לאפס את הקוד של ${name}? עד שתקבע קוד חדש הוא לא יוכל להיכנס.`)) return;
-            try { await remove(ref(database, `students/${name}/codeHash`)); toast(`🗑️ הקוד של ${name} נמחק`); }
+            try {
+                await update(ref(database), { [`students/${name}/codeHash`]: null, [`teacherCodes/${name}`]: null });
+                toast(`🗑️ הקוד של ${name} נמחק`);
+            }
             catch (err) { toast('שגיאה במחיקת הקוד', false); }
         }
         else if (btn.dataset.act === 'close-room') {
@@ -1192,7 +1200,8 @@
     const CLASS_LIST = ['משה אשכנזי', 'אליהו חבבו', 'יוסף יצחק יקימנקו', 'שניאור זלמן לויטין', 'שניאור זלמן לוינזון',
         'אברהם סגל', 'יוסף יצחק סנטקוב', 'מענדי קוזלובסקי', 'ישראל קירש', 'שלום דובער קריצבסקי', 'מנחם שייקביץ'];
 
-    let studentsData = {};
+    let studentsData = {};        // ההצפנה של הקוד — קריא לכולם, בלי הקוד עצמו
+    let teacherCodesData = {};    // הקוד עצמו — קריא וכתב רק לחשבון המורה
 
     // אותו גיבוב בדיוק כמו בדף התלמידים: sha256('chavrusa-code:שם:קוד'), 40 תווים ראשונים
     const codeHashOf = (name, code) => sha256hex('chavrusa-code:' + String(name).trim() + ':' + String(code).trim()).slice(0, 40);
@@ -1209,8 +1218,11 @@
         const withCode = names.filter(n => studentsData[n] && studentsData[n].codeHash).length;
         box.innerHTML = names.map((name, i) => {
             const has = !!(studentsData[name] && studentsData[name].codeHash);
+            const plain = teacherCodesData[name] || '';
+            const shown = plain ? `<span class="code-plain" dir="ltr">${esc(plain)}</span>`
+                : has ? `<span class="code-plain unknown">הקוד לא מוצג</span>` : '';
             return `<div class="code-row">
-                <div class="code-name">${esc(name)}</div>
+                <div class="code-name">${esc(name)}${shown}</div>
                 <span class="code-chip ${has ? 'on' : 'off'}">${has ? '✅ יש קוד' : '— אין קוד'}</span>
                 <input class="code-input" id="code-in-${i}" type="text" inputmode="numeric" maxlength="4" dir="ltr" placeholder="••••" autocomplete="off">
                 <button type="button" class="code-btn code-save" data-act="code-save" data-name="${esc(name)}" data-idx="${i}">שמור</button>
@@ -1229,6 +1241,17 @@
     });
 
     onValue(ref(database, 'students'), (snap) => { studentsData = snap.val() || {}; renderCodes(); });
+    onValue(ref(database, 'teacherCodes'), (snap) => { teacherCodesData = snap.val() || {}; renderCodes(); });
+
+    // רשימת התלמידים שקורא דף התלמידים: נכתבת פעם אחת אם היא ריקה
+    let classListSeeded = false;
+    onValue(ref(database, 'classList'), (snap) => {
+        const val = snap.val();
+        if ((!val || !Object.keys(val).length) && !classListSeeded) {
+            classListSeeded = true;
+            set(ref(database, 'classList'), CLASS_LIST.slice()).catch(() => { classListSeeded = false; });
+        }
+    });
 
     // ---------- ארכיון תלמידים: סינון, משוב, שליחה לארכיון אישי ומחיקה ----------
     // אותו מפתח בדיוק כמו בדף התלמידים: גיבוב של המייל (נשמר רק הגיבוב, לא הכתובת)
