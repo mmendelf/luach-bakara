@@ -105,15 +105,38 @@
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 
         /* עיצוב כרטיסי החדרים */
-        .rooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; margin-top: 20px; }
-        .room-card { 
-            background: #fff; border: 2px solid var(--border); border-radius: 14px; padding: 20px; 
-            box-shadow: 0 4px 12px rgba(0,0,0,0.05); border-top: 5px solid var(--purple);
-            display: flex; flex-direction: column; justify-content: space-between;
-        }
-        .room-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-        .room-code { font-size: 22px; font-weight: 900; color: var(--purple); letter-spacing: 2px; }
-        .room-users { margin-bottom: 15px; font-size: 16px; line-height: 1.6; }
+        .rooms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; margin-top: 18px; align-items: stretch; }
+        .room-tile { background: #fff; border: 1.5px solid var(--border); border-radius: 16px; padding: 14px 14px 12px; box-shadow: 0 2px 10px rgba(15,23,42,.05); display: flex; flex-direction: column; gap: 8px; text-align: center; }
+        .room-tile.idle { border-color: #f59e0b; background: #fffbeb; }
+        .room-tile-top { display: flex; align-items: center; justify-content: space-between; }
+        .room-tile-code { font-size: 15px; font-weight: 900; color: var(--purple); letter-spacing: 1.5px; }
+        .room-live-dot { font-size: 12px; font-weight: 800; color: var(--success); }
+        .room-tile-names { font-size: 18px; font-weight: 900; color: var(--text); line-height: 1.35; min-height: 2.7em; display: flex; align-items: center; justify-content: center; }
+        .room-tile-count { font-size: 13.5px; font-weight: 700; color: var(--text-muted); }
+        .room-flag { display: inline-block; font-size: 12.5px; font-weight: 800; padding: 3px 12px; border-radius: 99px; }
+        .flag-done { background: #dcfce7; color: #166534; }
+        .flag-open { background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; }
+        .flag-idle { background: #fef3c7; color: #92400e; }
+        .flag-wait { background: #f1f5f9; color: #475569; }
+        .room-tile-btn { width: 100%; margin-top: auto; padding: 9px 10px; font-size: 14.5px; background: var(--blue); white-space: nowrap; }
+        /* חלון התשובות של חדר אחד */
+        dialog.dlg.room-dialog { border: none; border-radius: 18px; padding: 0; width: min(960px, 94vw); max-height: 88vh; overflow: hidden; box-shadow: 0 24px 70px rgba(0,0,0,.4); font-family: inherit; direction: rtl; margin: auto; }
+        dialog.dlg.room-dialog[open] { display: flex; flex-direction: column; }
+        dialog.dlg.room-dialog::backdrop { background: rgba(15,23,42,.5); }
+        .room-dlg-head { display: flex; align-items: flex-start; gap: 14px; padding: 16px 22px; border-bottom: 1px solid var(--border); background: #f8fbff; }
+        .room-dlg-title { font-size: 21px; font-weight: 900; color: var(--text); }
+        .room-dlg-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 13.5px; font-weight: 800; color: var(--text-muted); }
+        .room-dlg-x { all: unset; cursor: pointer; margin-inline-start: auto; font-size: 18px; font-weight: 900; color: #64748b; padding: 4px 10px; border-radius: 10px; }
+        .room-dlg-x:hover { background: #e2e8f0; }
+        .room-dlg-users { padding: 12px 22px; border-bottom: 1px solid var(--border); background: #fff; }
+        .room-dlg-body { padding: 14px 22px 20px; overflow-y: auto; flex: 1 1 auto; background: #fbfdff; }
+        .room-dlg-body .ans-block { background: #fff; border: 1px solid #e8eefc; border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+        .room-dlg-body .ans-block:last-child { margin-bottom: 0; }
+        .room-dlg-body .ans-q { font-size: 15px; font-weight: 900; color: var(--blue-dark); margin-bottom: 10px; }
+        .room-dlg-body .au-body { line-height: 1.9; font-size: 16px; }
+        .room-dlg-foot { display: flex; align-items: center; gap: 12px; padding: 12px 22px; border-top: 1px solid var(--border); background: #f8fafc; }
+        .room-dlg-foot .btn { white-space: nowrap; }
+        .room-dlg-note { font-size: 12.5px; font-weight: 700; color: var(--text-muted); margin-inline-end: auto; }
         .room-user-chip { display: inline-block; background: #e0e7ff; color: #3730a3; padding: 4px 12px; border-radius: 99px; font-size: 14px; font-weight: bold; margin-bottom: 6px; margin-left: 6px; }
         .room-user-chip.banned { background: #fee2e2; color: #991b1b; }
         .banned-row { margin-top: 8px; font-size: 14px; font-weight: 800; color: #991b1b; }
@@ -269,13 +292,30 @@
                 <button id="btnToggleEmpty" class="btn" style="background: var(--text-muted);">👁️ הצג חדרים ריקים</button>
                 <button id="btnCleanRooms" class="btn" style="background: var(--text-muted);">🧹 נקה חדרים ריקים</button>
             </div>
-            <p style="color:var(--text-muted); font-weight:600; margin-top:10px;">מוצגים כאן רק חדרים שיש בהם תלמידים מחוברים. "הצג תשובות" פותח את התשובות של אותו חדר כמו שהן נכתבות עכשיו. חדרים ריקים מוסתרים — אפשר להציג אותם בכפתור.</p>
+            <p style="color:var(--text-muted); font-weight:600; margin-top:10px;">מוצגים כאן רק חדרים שיש בהם תלמידים מחוברים. "הצג תשובות" פותח חלון של אותו חדר בלבד, עם השאלות והתשובות כמו שהן נכתבות עכשיו. חדרים ריקים מוסתרים בכל כניסה — אפשר להציג אותם לרגע בכפתור.</p>
             
             <div id="roomsContainer" class="rooms-grid">
                 <div style="text-align:center; grid-column: 1 / -1; padding: 40px; color: var(--text-muted); font-size: 18px; font-weight: bold;">
                     אין כרגע חדרים פעילים במערכת.
                 </div>
             </div>
+
+            <dialog class="dlg room-dialog" id="roomDialog" aria-labelledby="roomDlgTitle">
+                <div class="room-dlg-head">
+                    <div>
+                        <div class="room-dlg-title" id="roomDlgTitle"></div>
+                        <div class="room-dlg-meta" id="roomDlgMeta"></div>
+                    </div>
+                    <button type="button" class="room-dlg-x" data-act="room-dialog-close" title="סגור" aria-label="סגור">✕</button>
+                </div>
+                <div class="room-dlg-users" id="roomDlgUsers"></div>
+                <div class="room-dlg-body" id="roomDlgBody"></div>
+                <div class="room-dlg-foot">
+                    <button type="button" class="btn btn-danger" id="roomDlgDelete" data-act="close-room">🗑️ מחיקת חדר</button>
+                    <span class="room-dlg-note">מוגן: אזהרה לפני מחיקה כשהתשובות לא הוגשו</span>
+                    <button type="button" class="btn" data-act="room-dialog-close" style="background:var(--text-muted)">סגור</button>
+                </div>
+            </dialog>
         </div>
     </div>
 
@@ -637,9 +677,14 @@
             $('editText').value = q.שאלה || '';
             $('editDialog').showModal();
         }
-        else if (btn.dataset.act === 'toggle-room') {
-            if (expandedRooms.has(id)) expandedRooms.delete(id); else expandedRooms.add(id);
-            renderRoomsManager();
+        else if (btn.dataset.act === 'open-room') {
+            openRoomCode = id;
+            const dlg = $('roomDialog');
+            if (dlg && !dlg.open) dlg.showModal();
+            renderRoomDialog();
+        }
+        else if (btn.dataset.act === 'room-dialog-close') {
+            $('roomDialog').close();
         }
         else if (btn.dataset.act === 'close-room') {
             const room = (activeRoomsData || {})[id] || {};
@@ -669,9 +714,10 @@
         } catch (err) { toast("שגיאה בעריכה", false); }
     });
 
+    $('roomDialog').addEventListener('close', () => { openRoomCode = null; });
+
     $('btnToggleEmpty').addEventListener('click', () => {
-        showEmptyRooms = !showEmptyRooms;
-        try { localStorage.setItem('show_empty_rooms', showEmptyRooms ? '1' : '0'); } catch (e) {}
+        showEmptyRooms = !showEmptyRooms;   // נשמר רק לכניסה הזו, לא לפעם הבאה
         renderRoomsManager();
     });
 
@@ -944,8 +990,8 @@
     });
 
     // ---------- מצב תצוגת החדרים ----------
-    let showEmptyRooms = localStorage.getItem('show_empty_rooms') === '1';
-    const expandedRooms = new Set();
+    let showEmptyRooms = false;   // לא נזכר בין כניסות: חדרים ריקים מוסתרים בכל טעינה
+    let openRoomCode = null;      // החדר שהחלון שלו פתוח כרגע
 
     // כל מי שכתב בחדר, לפי החתימה ששמורה בתוך התשובות עצמן
     function roomAuthors(r) {
@@ -974,13 +1020,11 @@
             .sort(sortQ);
     }
 
-    // התשובות של חדר אחד, כמו שהן נכתבות עכשיו — מוצגות בתוך כרטיס החדר
-    function roomAnswersHtml(code, savedPair) {
+    // התשובות של חדר אחד — מוצגות בחלון של אותו חדר בלבד
+    function roomAnswersHtml(code) {
         const r = (activeRoomsData || {})[code] || {};
-        const names = r.users ? Object.keys(r.users) : [];
-        const label = roomPairLabel(code, r, savedPair, names) || `חדר ${code}`;
         const blocks = [];
-        visibleQuestionsNow().forEach(q => {
+        visibleQuestionsNow().forEach((q, i) => {
             const a = r['ans_' + q.id];
             const text = (a && a.text) || '';
             if (!text.trim()) return;
@@ -988,12 +1032,8 @@
             const typing = r['typing_' + q.id] || '';
             blocks.push(`
                 <div class="ans-block">
-                    <div class="ans-q">${esc(q.text)}</div>
-                    <div class="ans-head">
-                        <span class="ans-pair">👥 חברותא: ${esc(label)}</span>
-                        <span class="live-badge">🟢 בכתיבה</span>
-                        ${typing ? `<span class="typing-badge">✍️ ${esc(typing)} כותב כעת...</span>` : ''}
-                    </div>
+                    <div class="ans-q">${i + 1}. ${esc(q.text)}</div>
+                    ${typing ? `<div class="ans-head"><span class="typing-badge">✍️ ${esc(typing)} כותב כעת...</span></div>` : ''}
                     <div class="au-body">${au.body}</div>
                     ${au.legend ? `<div class="au-legend">${au.legend}</div>` : ''}
                 </div>`);
@@ -1001,9 +1041,78 @@
         return blocks.length ? blocks.join('') : `<div class="room-empty-note">עוד אין תשובות בחדר הזה.</div>`;
     }
 
+    // מצב החדר: כמה ענו, אם הוגש, ומתי הייתה פעילות אחרונה
+    function roomStatus(code, r, qIds, savedPair, now) {
+        const users = r.users ? Object.keys(r.users) : [];
+        const answered = qIds.filter(id => ((r['ans_' + id] || {}).text || '').trim()).length;
+        const submitted = !!(r.submitted || (savedPair[code] && savedPair[code].name));
+        const last = r.lastActive || r.createdAt || 0;
+        const idleMin = last ? Math.floor((now - last) / 60000) : 0;
+        const idle = users.length > 0 && !submitted && idleMin >= 3;
+        return { users, answered, submitted, last, idleMin, idle };
+    }
+
+    // התגית של החדר: הוגש / טרם הוגש / אין פעילות / ממתין
+    function roomFlagHtml(st) {
+        if (st.submitted) return `<span class="room-flag flag-done">✅ הוגש</span>`;
+        if (!st.users.length) return st.answered
+            ? `<span class="room-flag flag-idle">⚠️ ${st.answered} תשובות · אין פעילות</span>`
+            : `<span class="room-flag flag-idle">אין פעילות</span>`;
+        if (st.idle) return `<span class="room-flag flag-idle">⚠️ אין פעילות ${st.idleMin} דק׳</span>`;
+        if (!st.answered) return `<span class="room-flag flag-wait">⏳ ממתין לתשובות</span>`;
+        return `<span class="room-flag flag-open">⚠️ טרם הוגש</span>`;
+    }
+
+    function roomTileHtml(code, r, qIds, savedPair, now) {
+        const st = roomStatus(code, r, qIds, savedPair, now);
+        const label = roomPairLabel(code, r, savedPair, st.users) || `חדר ${code}`;
+        return `
+            <div class="room-tile${st.idle ? ' idle' : ''}">
+                <div class="room-tile-top">
+                    <span class="room-tile-code">${esc(code)}</span>
+                    <span class="room-live-dot">${st.users.length ? '● פעיל' : ''}</span>
+                </div>
+                <div class="room-tile-names">${esc(label)}</div>
+                <div class="room-tile-count">✍️ ${st.answered} מתוך ${qIds.length} שאלות</div>
+                <div>${roomFlagHtml(st)}</div>
+                <button type="button" class="btn room-tile-btn" data-act="open-room" data-id="${esc(code)}">👁️ הצג תשובות</button>
+            </div>`;
+    }
+
     function syncEmptyRoomsBtn() {
         const b = $('btnToggleEmpty');
         if (b) b.textContent = showEmptyRooms ? '🙈 הסתר חדרים ריקים' : '👁️ הצג חדרים ריקים';
+    }
+
+    // החלון של חדר אחד: שאלה ותשובה מסודרות, מי כתב, והוצאה/חסימה של תלמידים
+    function renderRoomDialog() {
+        const dlg = $('roomDialog');
+        if (!dlg || !dlg.open) return;
+        const code = openRoomCode;
+        const r = (activeRoomsData || {})[code];
+        if (!r) { dlg.close(); return; }   // החדר נמחק בזמן שהחלון פתוח
+        const qIds = activeQuestionIds();
+        const savedPair = pairNamesByRoom();
+        const now = Date.now();
+        const st = roomStatus(code, r, qIds, savedPair, now);
+        const label = roomPairLabel(code, r, savedPair, st.users) || `חדר ${code}`;
+
+        $('roomDlgTitle').textContent = label;
+        $('roomDlgMeta').innerHTML = `<span>🔑 ${esc(code)}</span><span>✍️ ${st.answered} מתוך ${qIds.length} שאלות</span><span class="live-indicator" style="font-size:13px;">● מתעדכן בלייב</span>${roomFlagHtml(st)}`;
+
+        const usersHtml = st.users.length
+            ? st.users.map(u => `<span class="room-user-chip">👤 ${esc(u)}<button type="button" class="chip-act" data-act="kick-user" data-room="${esc(code)}" data-user="${esc(u)}" title="הוצא מהחדר" aria-label="הוצא את ${esc(u)} מהחדר">🚪</button><button type="button" class="chip-act" data-act="ban-user" data-room="${esc(code)}" data-user="${esc(u)}" title="חסום כניסה לחדר" aria-label="חסום את ${esc(u)}">⛔</button></span>`).join('')
+            : `<span class="room-empty-note">אין תלמידים מחוברים כרגע.</span>`;
+        const bannedNames = r.banned ? Object.keys(r.banned).filter(n => r.banned[n]) : [];
+        const bannedHtml = bannedNames.length
+            ? `<div class="banned-row">⛔ חסומים: ${bannedNames.map(n => `<span class="room-user-chip banned">${esc(n)}<button type="button" class="chip-act" data-act="unban-user" data-room="${esc(code)}" data-user="${esc(n)}" title="בטל חסימה" aria-label="בטל חסימה של ${esc(n)}">↩️</button></span>`).join('')}</div>` : '';
+        $('roomDlgUsers').innerHTML = usersHtml + bannedHtml;
+
+        const body = $('roomDlgBody');
+        const keepScroll = body.scrollTop;
+        body.innerHTML = roomAnswersHtml(code);
+        body.scrollTop = keepScroll;
+        $('roomDlgDelete').dataset.id = code;
     }
 
     function renderRoomsManager() {
@@ -1013,71 +1122,14 @@
         syncEmptyRoomsBtn();
         if (!shown.length) {
             container.innerHTML = `<div style="text-align:center; grid-column: 1 / -1; padding: 40px; color: var(--text-muted); font-size: 18px; font-weight: bold;">אין כרגע חדרים עם תלמידים מחוברים.${all.length ? ` יש ${all.length} חדרים ריקים — אפשר להציג אותם בכפתור "הצג חדרים ריקים".` : ''}</div>`;
+            renderRoomDialog();
             return;
         }
         const qIds = activeQuestionIds();
         const savedPair = pairNamesByRoom();
         const now = Date.now();
-        container.innerHTML = "";
-        shown.forEach(([roomCode, roomData]) => {
-            const users = roomData.users ? Object.keys(roomData.users) : [];
-            const usersHtml = users.length
-                ? users.map(u => `<span class="room-user-chip">👤 ${esc(u)}<button type="button" class="chip-act" data-act="kick-user" data-room="${esc(roomCode)}" data-user="${esc(u)}" title="הוצא מהחדר" aria-label="הוצא את ${esc(u)} מהחדר">🚪</button><button type="button" class="chip-act" data-act="ban-user" data-room="${esc(roomCode)}" data-user="${esc(u)}" title="חסום כניסה לחדר" aria-label="חסום את ${esc(u)}">⛔</button></span>`).join('')
-                : `<span style="color: var(--text-muted); font-style: italic;">חדר ריק ממתין לתלמידים...</span>`;
-            const bannedNames = roomData.banned ? Object.keys(roomData.banned).filter(n => roomData.banned[n]) : [];
-            const bannedHtml = bannedNames.length
-                ? `<div class="banned-row">⛔ חסומים: ${bannedNames.map(n => `<span class="room-user-chip banned">${esc(n)}<button type="button" class="chip-act" data-act="unban-user" data-room="${esc(roomCode)}" data-user="${esc(n)}" title="בטל חסימה" aria-label="בטל חסימה של ${esc(n)}">↩️</button></span>`).join('')}</div>` : '';
-            const submittedHtml = roomData.submitted
-                ? `<div style="margin-top: 10px; font-size: 14px; font-weight: bold; color: var(--success);">✅ הגשת התשובות הושלמה</div>` : '';
-
-            // התקדמות: כמה שאלות כבר יש עליהן תשובה, ומתי הייתה פעילות אחרונה
-            const answered = qIds.filter(id => (roomData['ans_' + id]?.text || '').trim()).length;
-            const pct = qIds.length ? Math.round(answered / qIds.length * 100) : 0;
-            const last = roomData.lastActive || roomData.createdAt || 0;
-            const idleMin = last ? Math.floor((now - last) / 60000) : 0;
-            const idle = users.length > 0 && !roomData.submitted && idleMin >= 3;
-            const activity = roomData.submitted ? '' : users.length === 0 ? ''
-                : idle ? `⚠️ אין פעילות ${idleMin} דק'`
-                : last ? (idleMin < 1 ? '🟢 פעילים כרגע' : `פעילים לפני ${idleMin} דק'`) : '';
-            const progressHtml = qIds.length ? `
-                <div class="room-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div class="room-progress-bar" style="width:${pct}%"></div></div>
-                <div class="room-progress-text">✍️ ${answered} מתוך ${qIds.length} שאלות עם תשובה${activity ? ' · ' + esc(activity) : ''}</div>` : '';
-
-            // כמה תווים כתב כל תלמיד בחדר
-            const authorChars = {};
-            Object.entries(roomData).forEach(([k, v]) => {
-                if (k.startsWith('ans_') && v && v.segs) parseSegs(v.segs).forEach(sg => { const n = sg.b || 'לא ידוע'; authorChars[n] = (authorChars[n] || 0) + sg.t.length; });
-            });
-            const authorsHtml = Object.keys(authorChars).length
-                ? `<div class="room-authors">✍️ ${Object.entries(authorChars).map(([n, c]) => `${esc(n)}: ${c}`).join(' · ')} תווים</div>` : '';
-
-            const expanded = expandedRooms.has(roomCode);
-            const notSubmitted = answered > 0 && !(savedPair[roomCode] && savedPair[roomCode].name);
-            const warnHtml = notSubmitted
-                ? `<div style="margin-top:10px;"><span class="warn-chip">⚠️ טרם הוגש — תשובות שלא הוגשו נמחקות עם החדר</span></div>` : '';
-
-            const card = document.createElement('div');
-            card.className = 'room-card' + (idle ? ' idle' : '');
-            if (expanded) card.style.gridColumn = '1 / -1';
-            card.innerHTML = `
-                <div>
-                    <div class="room-card-header">
-                        <span class="room-code">🔑 ${esc(roomCode)}</span>
-                        <span style="font-size: 14px; font-weight: bold; color: #4b5563; background: #f3f4f6; padding: 4px 10px; border-radius: 99px;">${users.length} תלמידים</span>
-                    </div>
-                    <div style="font-size:13px; color:var(--text-muted); margin-bottom:8px;">${esc(ageText(roomData.createdAt))}</div>
-                    <div class="room-users">${usersHtml}${bannedHtml}${submittedHtml}</div>
-                    ${authorsHtml}
-                    ${progressHtml}
-                    ${warnHtml}
-                    ${expanded ? `<div class="ans-panel">${roomAnswersHtml(roomCode, savedPair)}</div>` : ''}
-                </div>
-                <div class="room-actions">
-                    <button class="btn" style="background: var(--blue);" data-act="toggle-room" data-id="${esc(roomCode)}">${expanded ? '🙈 הסתר תשובות' : '👁️ הצג תשובות'}</button>
-                    <button class="btn btn-danger" data-act="close-room" data-id="${esc(roomCode)}">🗑️ מחיקת חדר</button>
-                </div>`;
-            container.appendChild(card);
-        });
+        container.innerHTML = shown.map(([code, r]) => roomTileHtml(code, r, qIds, savedPair, now)).join('');
+        renderRoomDialog();
     }
 
     const renderRoomsManagerDebounced = debounce(renderRoomsManager, 300);
