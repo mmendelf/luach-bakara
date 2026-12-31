@@ -199,6 +199,18 @@
         .room-actions .btn { flex: 1 1 auto; font-size: 15px; padding: 8px; }
         .room-empty-note { color: var(--text-muted); font-weight: 700; font-size: 14px; }
         .arc-note { font-size: 12px; color: var(--text-muted); font-weight: 700; margin-top: 2px; }
+        .filters-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; background:#f8fbff; border:1.5px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:14px; }
+        .filters-bar input[type=text] { width:auto; min-width:220px; padding:9px 12px; border-radius:10px; border:2px solid var(--border); font-family:inherit; font-size:15px; font-weight:700; background:#fff; }
+        .filters-bar select { width:auto; padding:9px 12px; border-radius:10px; border:2px solid var(--border); font-family:inherit; font-size:15px; font-weight:700; background:#fff; }
+        .filters-bar label.chk { display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:14px; color:#334155; margin:0; }
+        .sec-row td { background:#ecfdf5; border-top:2px solid #a7f3d0; border-bottom:1px solid #a7f3d0; }
+        .sec-row.other td { background:#f1f5f9; border-top:2px solid #cbd5e1; border-bottom:1px solid #cbd5e1; }
+        .sec-head { display:flex; align-items:center; gap:10px; font-weight:900; color:#065f46; font-size:16px; }
+        .sec-row.other .sec-head { color:#334155; }
+        .sec-count { background:#fff; border:1px solid #a7f3d0; color:#065f46; border-radius:99px; padding:2px 10px; font-size:13px; font-weight:800; }
+        .sec-row.other .sec-count { border-color:#cbd5e1; color:#475569; }
+        .addbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+        .hint { color: var(--text-muted); font-weight:700; font-size:14px; }
         .warn-chip { display: inline-block; background: #fff7ed; color: #9a3412; border: 1px solid #fdba74; padding: 4px 10px; border-radius: 99px; font-size: 13px; font-weight: 800; }
         @media (max-width: 700px) { body { padding: 12px 8px; } .rooms-grid { grid-template-columns: 1fr !important; } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -269,17 +281,12 @@
 
     <!-- כרטיסיית ניהול שאלות -->
     <div id="tab-manage" class="tab-content">
-        <div class="card" style="border-right: 5px solid var(--blue-dark);">
-            <h2 class="section-title">👁️ מה מוצג לתלמידים</h2>
-            <p class="muted">ליד כל נושא ותת-נושא בטבלה שמתחת יש כפתור "👁️ מוצג" / "🚫 מוסתר". לחיצה עליו מציגה או מסתירה אותו בדף התלמידים.</p>
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
-                <button type="button" id="btnShowAll" class="btn btn-success" style="padding:8px 16px; font-size:15px;">👁️ הצג הכל לתלמידים</button>
-                <button type="button" id="btnHideAll" class="btn" style="padding:8px 16px; font-size:15px; background:var(--text-muted);">🚫 הסתר הכל</button>
-            </div>
-        </div>
-
         <div class="card" style="border-right: 5px solid var(--success);">
-            <h2 class="section-title">➕ הוספת שאלות ללמידה</h2>
+            <div class="addbar">
+                <button type="button" id="btnToggleAdd" class="btn btn-success" style="padding:10px 18px;">➕ שאלה חדשה</button>
+                <span class="hint">הלחיצה פותחת את הטופס: נושא, תת-נושא, תוכן השאלות ובחירה אם להציג מיד.</span>
+            </div>
+            <div id="addQuestionsBox" hidden>
             <div class="form-group">
                 <label>נושא השאלות:</label>
                 <input type="text" id="questionTopic" list="topicList" autocomplete="off" placeholder="לדוגמה: הלכות שבת (אם יושאר ריק, יישמר כ'כללי')">
@@ -311,10 +318,20 @@
                     <span id="importStatus" class="status-msg"></span>
                 </div>
             </details>
+            </div>
         </div>
 
         <div class="card" style="border-right: 5px solid var(--amber);">
-            <h2 class="section-title">📚 מאגר השאלות הקיים</h2>
+            <h2 class="section-title">📚 מאגר השאלות <span id="qBankCount" style="font-size:15px; color:var(--text-muted); font-weight:700;"></span></h2>
+            <div class="filters-bar">
+                <input type="text" id="qFilterText" placeholder="🔍 חיפוש בשאלה..." autocomplete="off">
+                <select id="qFilterTopic"></select>
+                <select id="qFilterSub"></select>
+                <label class="chk"><input type="checkbox" id="qFilterOnlyShown"> רק מה שמוצג לתלמידים</label>
+                <span style="flex:1"></span>
+                <button type="button" id="btnShowAll" class="btn btn-success" style="padding:8px 14px; font-size:14px;">👁️ הצג הכל</button>
+                <button type="button" id="btnHideAll" class="btn" style="padding:8px 14px; font-size:14px; background:var(--text-muted);">🚫 הסתר הכל</button>
+            </div>
             <div id="loaderQuestions" style="text-align:center; color:var(--blue); font-weight:bold;">טוען שאלות...</div>
             <div style="overflow-x: auto;">
                 <table id="questionsTable" style="display:none;">
@@ -1538,6 +1555,28 @@
         }
     });
 
+    // סינון מאגר השאלות
+    const qFilter = { text: '', topic: '', sub: '', onlyShown: false };
+
+    function makeQuestionRow(q) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><label class="sel-wrap"><input type="checkbox" class="sel-cb" data-id="${esc(q.id)}" ${selIds.has(q.id) ? 'checked' : ''} aria-label="בחר שאלה"> ${topicCell(q)}</label></td>
+            <td style="font-weight:600;">${esc(q.text)}</td>
+            <td style="text-align:center;">
+                <button class="btn-icon" title="ערוך" aria-label="ערוך שאלה" data-act="edit-q" data-id="${esc(q.id)}">✏️</button>
+                <button class="btn-icon" title="מחק" aria-label="מחק שאלה" data-act="del-q" data-id="${esc(q.id)}">🗑️</button>
+            </td>`;
+        return tr;
+    }
+
+    function sectionRow(label, count, cls) {
+        const tr = document.createElement('tr');
+        tr.className = 'sec-row' + (cls ? ' ' + cls : '');
+        tr.innerHTML = `<td colspan="3"><div class="sec-head">${label} <span class="sec-count">${count} שאלות</span></div></td>`;
+        return tr;
+    }
+
     function renderQuestionsManager() {
         const tbody = $('questionsBody');
         const table = $('questionsTable');
@@ -1548,22 +1587,56 @@
 
         table.style.display = 'table';
         tbody.innerHTML = "";
-        const list = Object.entries(currentQData)
-            .map(([id, q]) => ({ id, topic: qTopic(q), sub: qSub(q), text: q.שאלה, ts: q.timestamp || 0 }))
+
+        const all = Object.entries(currentQData)
+            .map(([id, q]) => ({ id, topic: qTopic(q), sub: qSub(q), text: q.שאלה || '', ts: q.timestamp || 0, shown: isActiveQ(qTopic(q), qSub(q)) }))
             .sort(sortQ);
 
-        appendGroups(tbody, 'm', groupBy(list), q => {
+        if ($('qBankCount')) $('qBankCount').textContent = `${all.length} שאלות`;
+
+        // רשימות הסינון
+        fillSelect($('qFilterTopic'), [...new Set(all.map(q => q.topic))].sort(cmp), 'כל הנושאים');
+        fillSelect($('qFilterSub'), [...new Set(all.filter(q => !qFilter.topic || q.topic === qFilter.topic).map(q => q.sub).filter(Boolean))].sort(cmp), 'כל תתי-הנושא');
+        if ($('qFilterOnlyShown')) $('qFilterOnlyShown').checked = qFilter.onlyShown;
+
+        const match = q => (!qFilter.text || String(q.text).toLowerCase().includes(qFilter.text))
+            && (!qFilter.topic || q.topic === qFilter.topic)
+            && (!qFilter.sub || q.sub === qFilter.sub)
+            && (!qFilter.onlyShown || q.shown);
+        const filtered = all.filter(match);
+        const shownList = filtered.filter(q => q.shown);
+        const restList = filtered.filter(q => !q.shown);
+        const meta = items => `${items.length} שאלות`;
+
+        if (!filtered.length) {
             const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td><label class="sel-wrap"><input type="checkbox" class="sel-cb" data-id="${esc(q.id)}" ${selIds.has(q.id) ? 'checked' : ''} aria-label="בחר שאלה"> ${topicCell(q)}</label></td>
-                <td style="font-weight:600;">${esc(q.text)}</td>
-                <td style="text-align:center;">
-                    <button class="btn-icon" title="ערוך" aria-label="ערוך שאלה" data-act="edit-q" data-id="${esc(q.id)}">✏️</button>
-                    <button class="btn-icon" title="מחק" aria-label="מחק שאלה" data-act="del-q" data-id="${esc(q.id)}">🗑️</button>
-                </td>`;
-            return tr;
-        }, items => `${items.length} שאלות`, true);
+            tr.innerHTML = `<td colspan="3" style="text-align:center; padding:26px; color:var(--text-muted); font-weight:700;">לא נמצאו שאלות לפי הסינון.</td>`;
+            tbody.appendChild(tr);
+        } else {
+            if (shownList.length) {
+                tbody.appendChild(sectionRow('👁️ מוצג לתלמידים עכשיו', shownList.length));
+                appendGroups(tbody, 'm1', groupBy(shownList), makeQuestionRow, meta, true);
+            }
+            if (restList.length) {
+                tbody.appendChild(sectionRow('📚 שאר המאגר', restList.length, 'other'));
+                appendGroups(tbody, 'm2', groupBy(restList), makeQuestionRow, meta, true);
+            }
+        }
         updateSelBar();
+    }
+
+    // פקדי הסינון של המאגר
+    if ($('qFilterText')) {
+        $('qFilterText').addEventListener('input', () => { qFilter.text = $('qFilterText').value.trim().toLowerCase(); renderQuestionsManager(); });
+        $('qFilterTopic').addEventListener('change', () => { qFilter.topic = $('qFilterTopic').value; qFilter.sub = ''; renderQuestionsManager(); });
+        $('qFilterSub').addEventListener('change', () => { qFilter.sub = $('qFilterSub').value; renderQuestionsManager(); });
+        $('qFilterOnlyShown').addEventListener('change', () => { qFilter.onlyShown = $('qFilterOnlyShown').checked; renderQuestionsManager(); });
+        $('btnToggleAdd').addEventListener('click', () => {
+            const box = $('addQuestionsBox');
+            const opening = box.hidden;
+            box.hidden = !opening;
+            $('btnToggleAdd').textContent = opening ? '✖ סגור' : '➕ שאלה חדשה';
+        });
     }
 
     // ----- מי כתב מה (קטעי תשובה עם שם הכותב) -----
