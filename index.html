@@ -152,6 +152,7 @@
         .code-reset:disabled { opacity: .4; cursor: default; }
         .code-plain { font-weight: 900; font-size: 15px; letter-spacing: 3px; color: #065f46; background: #d1fae5; border-radius: 8px; padding: 2px 9px; margin-inline-start: 8px; }
         .code-plain.unknown { background: #f1f5f9; color: #64748b; letter-spacing: 0; font-weight: 700; font-size: 13px; }
+        .fix-note { display: inline-block; margin-top: 6px; font-size: 12.5px; font-weight: 800; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 2px 9px; }
         .room-dlg-note { font-size: 12.5px; font-weight: 700; color: var(--text-muted); margin-inline-end: auto; }
         .room-user-chip { display: inline-block; background: #e0e7ff; color: #3730a3; padding: 4px 12px; border-radius: 99px; font-size: 14px; font-weight: bold; margin-bottom: 6px; margin-left: 6px; }
         .room-user-chip.banned { background: #fee2e2; color: #991b1b; }
@@ -1316,7 +1317,10 @@
             // מי שכתב את התשובה, מתוך החתימה שנשמרה איתה; אם אין חתימה — השם שנשמר בהגשה
             const authors = [...new Set(parseSegs(s.segs).map(sg => sg.b || '').filter(Boolean))].sort(cmp);
             const pair = s.חברותא || '—';
-            return { key, id, pair, authors, name: authors.length ? authors.join(' ו-') : pair, topic, sub, q: s.שאלה || '', a: s.תשובה || '', ts: s.timestamp || 0, room: s.room || '', qid: s.questionId || '' };
+            // תשובה שתוקנה בדף התלמיד: הדגל מי תיקן ומתי נשמרים על אותה שורה
+            const fixed = s.תוקן === true || s.תוקן === 'true';
+            return { key, id, pair, authors, name: authors.length ? authors.join(' ו-') : pair, topic, sub, q: s.שאלה || '', a: s.תשובה || '', ts: s.timestamp || 0, room: s.room || '', qid: s.questionId || '',
+                fixed, fixedBy: s.תוקן_על_ידי || s.תוקן_בשם_החברותא || '', fixedAt: s.תוקן_בתאריך || 0 };
         });
     }
     function arcFiltered(all) {
@@ -1356,7 +1360,7 @@
             tr.innerHTML = `
                 <td><label class="sel-wrap"><input type="checkbox" class="arc-cb" data-key="${esc(e.key)}" ${arcSelected.has(e.key) ? 'checked' : ''} aria-label="סמן תשובה זו">
                     <span><b>👥 ${esc(e.name)}</b>${e.name !== e.pair ? `<div class="arc-note">נשמר תחת: ${esc(e.pair)}</div>` : ''}<br>${topicCell(e)}</span></label></td>
-                <td><div style="font-weight:700; margin-bottom:4px;">${esc(e.q)}</div><div style="white-space:pre-wrap; color:var(--text-muted);" title="${esc(e.a)}">${esc(short)}</div></td>
+                <td><div style="font-weight:700; margin-bottom:4px;">${esc(e.q)}</div><div style="white-space:pre-wrap; color:var(--text-muted);" title="${esc(e.a)}">${esc(short)}</div>${e.fixed ? `<div class="fix-note">✏️ תוקן על ידי ${esc(e.fixedBy || e.pair)}${e.fixedAt ? ` · ${esc(new Date(e.fixedAt).toLocaleDateString('he-IL'))}` : ''}</div>` : ''}</td>
                 <td>${fb ? `<span class="fb-badge fb-${esc(fb.status || 'note')}">${info[0]} ${esc(info[1])}</span> <span style="font-size:13px;">${esc(fb.note || '')}</span><br>` : ''}
                     <button type="button" class="fb-btn" data-act="feedback" data-key="${esc(e.id)}" data-pair="${esc(e.pair)}" data-q="${esc(e.q)}">${fb ? '✏️ ערוך משוב' : '💬 כתוב משוב'}</button></td>
                 <td style="font-size:13px;">${e.ts ? esc(new Date(e.ts).toLocaleString('he-IL')) : ''}</td>
