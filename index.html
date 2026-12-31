@@ -1557,6 +1557,7 @@
 
     // סינון מאגר השאלות
     const qFilter = { text: '', topic: '', sub: '', onlyShown: false };
+    let qShownOpenedOnce = false;   // פותחים פעם אחת את מה שמוצג, כדי שיהיה אפשר לראות אותו מיד
 
     function makeQuestionRow(q) {
         const tr = document.createElement('tr');
@@ -1614,6 +1615,13 @@
             tbody.appendChild(tr);
         } else {
             if (shownList.length) {
+                if (!qShownOpenedOnce) {
+                    groupBy(shownList).forEach(g => {
+                        openKeys.add(`m1:t:${g.topic}`);
+                        g.subs.forEach(sg => { if (sg.sub) openKeys.add(`m1:s:${g.topic}${SEP}${sg.sub}`); });
+                    });
+                    qShownOpenedOnce = true;
+                }
                 tbody.appendChild(sectionRow('👁️ מוצג לתלמידים עכשיו', shownList.length));
                 appendGroups(tbody, 'm1', groupBy(shownList), makeQuestionRow, meta, true);
             }
