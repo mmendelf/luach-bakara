@@ -388,6 +388,34 @@
             </div>
         </div>
 
+        <div class="card" style="border-right: 5px solid var(--blue);">
+            <h2 class="section-title">📖 עמודי הספר לפני השאלות</h2>
+            <p class="muted">לכל סימן אפשר לקבוע טווח עמודים. התלמידים יראו את העמודים וילחצו "קראנו" לפני שהשאלות נפתחות. סימן בלי טווח - השאלות נפתחות כמו היום.</p>
+            <div class="form-group">
+                <label>כתובת תמונות העמודים (השתמשו ב-{n} למספר העמוד):</label>
+                <input type="text" id="pagesUrlPattern" value="" placeholder="https://example.com/wp-content/uploads/pages/{n}.png" dir="ltr">
+                <div class="muted" style="font-size:13px; margin-top:6px;">כתובת מלאה של תמונה אחת, עם {n} במקום מספר העמוד. אם מתחיל ב-/ הכתובת יחסית לאתר של עמוד התלמיד.</div>
+            </div>
+            <div style="overflow-x: auto;">
+                <table id="pagesTable">
+                    <thead>
+                        <tr>
+                            <th style="width: 55%;">סימן</th>
+                            <th style="width: 15%;">מעמוד</th>
+                            <th style="width: 15%;">עד עמוד</th>
+                            <th style="width: 15%; text-align:center;">פעולה</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pagesBody"></tbody>
+                </table>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap;">
+                <button type="button" id="btnAddPageRange" class="btn" style="padding:8px 14px;">➕ הוסף סימן</button>
+                <button type="button" id="btnSavePages" class="btn btn-success" style="padding:8px 14px;">💾 שמור טווחי עמודים</button>
+                <span id="pagesStatus" class="status-msg"></span>
+            </div>
+        </div>
+
         <div class="card" style="border-right: 5px solid var(--success);">
             <details class="sheets-box">
                 <summary class="section-title" style="cursor:pointer; margin:0;">📊 סנכרון ל-Google Sheets</summary>
@@ -1848,6 +1876,118 @@
             return tr;
         }, items => `${items.length} שאלות · ${items.filter(q => q.entries.length).length} עם תשובות`, false);
     }
+    // ---------- עמודי הספר לפני השאלות ----------
+    const BOOK_TOPIC = 'שבח יקר';
+    const cleanKey = t => String(t || '').replace(/[.#$\[\]\/]/g, '_');   // פיירבייס אוסר . # $ [ ] / במפתח
+    let bookPagesCfg = {};
+    let bookSubs = [];
+    let pagesDirty = false;   // יש שינויים בטבלה שעוד לא נשמרו
+    function renderPagesRows() {
+        const body = $('pagesBody'); if (!body) return;
+        const seen = new Map();                       // cleanKey -> השם להצגה
+        bookSubs.forEach(x => { const c = cleanKey(x); if (!seen.has(c)) seen.set(c, x); });
+        Object.keys(bookPagesCfg).forEach(k => {
+            if (!k.startsWith(BOOK_TOPIC + '||')) return;
+            const sub = k.slice(BOOK_TOPIC.length + 2);
+            const c = cleanKey(sub);
+            if (!seen.has(c)) seen.set(c, sub);
+        });
+        const subs = [...seen.values()];
+        body.innerHTML = '';
+        subs.forEach(sub => {
+            const cfg = bookPagesCfg[cleanKey(BOOK_TOPIC) + '||' + cleanKey(sub)] || {};
+            const tr = document.createElement('tr');
+            const tdSub = document.createElement('td');
+            const inSub = document.createElement('input');
+            inSub.type = 'text'; inSub.value = sub; inSub.className = 'pg-sub'; inSub.style.width = '100%';
+            tdSub.appendChild(inSub);
+            const tdFrom = document.createElement('td');
+            const inFrom = document.createElement('input');
+            inFrom.type = 'number'; inFrom.min = '1'; inFrom.className = 'pg-from'; inFrom.value = cfg.from || ''; inFrom.style.width = '80px';
+            tdFrom.appendChild(inFrom);
+            const tdTo = document.createElement('td');
+            const inTo = document.createElement('input');
+            inTo.type = 'number'; inTo.min = '1'; inTo.className = 'pg-to'; inTo.value = cfg.to || ''; inTo.style.width = '80px';
+            tdTo.appendChild(inTo);
+            const tdDel = document.createElement('td'); tdDel.style.textAlign = 'center';
+            const del = document.createElement('button');
+            del.type = 'button'; del.className = 'btn btn-danger'; del.style.padding = '6px 10px'; del.textContent = '🗑️';
+            del.addEventListener('click', () => { tr.remove(); pagesDirty = true; const stt = $('pagesStatus'); if (stt) stt.textContent = 'יש שינויים שלא נשמרו'; });
+            tdDel.appendChild(del);
+            tr.append(tdSub, tdFrom, tdTo, tdDel);
+            body.appendChild(tr);
+        });
+        if (!subs.length) {
+            body.innerHTML = '<tr><td colspan="4" class="muted" style="text-align:center; padding:14px;">אין עדיין סימנים. לחצו "הוסף סימן".</td></tr>';
+        }
+    }
+    function collectPageRanges() {
+        const url = (($('pagesUrlPattern') || {}).value || '').trim();
+        const out = {}, bad = [];
+        [...$('pagesBody').querySelectorAll('tr')].forEach(tr => {
+            const subEl = tr.querySelector('.pg-sub'); if (!subEl) return;
+            const sub = subEl.value.trim(); if (!sub) return;
+            const fromRaw = tr.querySelector('.pg-from').value.trim();
+            const toRaw = tr.querySelector('.pg-to').value.trim();
+            const from = parseInt(fromRaw, 10);
+            const to = parseInt(toRaw, 10);
+            if (!fromRaw && !toRaw) return;                 // שורה ריקה לגמרי - מתעלמים
+            if (!from || !to) { bad.push(sub + ' (חסר מספר עמוד)'); return; }
+            if (to < from) { bad.push(sub + ' (עד לפני מעמוד)'); return; }
+            out[cleanKey(BOOK_TOPIC) + '||' + cleanKey(sub)] = { from: from, to: to, url: url };
+        });
+        return { ranges: out, bad: bad, url: url };
+    }
+    async function savePageRanges() {
+        const st = $('pagesStatus');
+        const got = collectPageRanges();
+        if (got.bad.length) { st.textContent = '⚠️ שורות לא תקינות: ' + got.bad.join(' , '); toast('⚠️ תקנו את השורות המסומנות', false); return; }
+        if (Object.keys(got.ranges).length && !got.url) { st.textContent = '⚠️ חסרה כתובת תמונות העמודים'; toast('⚠️ חסרה כתובת תמונות העמודים', false); return; }
+        if (got.url && got.url.indexOf('{n}') < 0) { st.textContent = '⚠️ בכתובת חייב להופיע {n}'; toast('⚠️ בכתובת חייב להופיע {n}', false); return; }
+        try {
+            const next = {};
+            Object.keys(bookPagesCfg).forEach(k => { if (!k.startsWith(BOOK_TOPIC + '||')) next[k] = bookPagesCfg[k]; });
+            Object.assign(next, got.ranges);
+            await set(ref(database, 'settings/bookPages'), next);
+            pagesDirty = false;
+            st.textContent = '✅ נשמר';
+            toast('✅ טווחי העמודים נשמרו');
+        } catch (e) { st.textContent = 'שגיאה בשמירה'; toast('שגיאה בשמירת טווחי עמודים', false); }
+    }
+    const markDirty = () => { pagesDirty = true; const st = $('pagesStatus'); if (st) st.textContent = 'יש שינויים שלא נשמרו'; };
+    if ($('pagesBody')) $('pagesBody').addEventListener('input', markDirty);
+    if ($('pagesBody')) $('pagesBody').addEventListener('change', markDirty);
+    if ($('pagesUrlPattern')) $('pagesUrlPattern').addEventListener('input', markDirty);
+    if ($('btnSavePages')) $('btnSavePages').addEventListener('click', savePageRanges);
+    if ($('btnAddPageRange')) $('btnAddPageRange').addEventListener('click', () => {
+        const body = $('pagesBody');
+        if (body.querySelector('td[colspan]')) body.innerHTML = '';
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td><input type="text" class="pg-sub" style="width:100%" placeholder="סימן כ"א"></td>' +
+            '<td><input type="number" min="1" class="pg-from" style="width:80px"></td>' +
+            '<td><input type="number" min="1" class="pg-to" style="width:80px"></td>' +
+            '<td style="text-align:center"><button type="button" class="btn btn-danger" style="padding:6px 10px">🗑️</button></td>';
+        tr.querySelector('button').addEventListener('click', () => tr.remove());
+        body.appendChild(tr);
+        pagesDirty = true;
+    });
+    onValue(ref(database, 'settings/bookPages'), (snap) => {
+        bookPagesCfg = snap.val() || {};
+        if (pagesDirty) return;   // לא דורסים עריכה שלא נשמרה
+        const first = Object.values(bookPagesCfg)[0];
+        if (first && first.url && $('pagesUrlPattern')) $('pagesUrlPattern').value = first.url;
+        renderPagesRows();
+    });
+    onValue(ref(database, 'questions'), (snap) => {
+        const all = snap.val() || {};
+        const subs = [];
+        Object.values(all).forEach(q => {
+            if ((q['נושא'] || '') === BOOK_TOPIC && q['תת_נושא'] && !subs.includes(q['תת_נושא'])) subs.push(q['תת_נושא']);
+        });
+        bookSubs = subs;
+        if (!pagesDirty) renderPagesRows();
+    });
+
 </script>
 
 </body>
